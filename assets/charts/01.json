@@ -6,6 +6,7 @@
 	"offset": 30,
 	"charts": {
 		"easy": {
+			"palette": "RY",
 			"lines": [
 				"0",
 				"0",
@@ -126,7 +127,7 @@
 			]
 		},
 		
-		"normal": {
+		"hard": {
 			"lines": [
 				"0",
 				"0",
@@ -246,7 +247,7 @@
 			]
 		},
 		
-		"hard": {
+		"hard+": {
 			"lines": [
 				
 			]
