@@ -2,24 +2,31 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <title>🎵かさねいろ🎨</title>
+    <title>🎵めらんじぇビート🎨</title>
     <link href="style.css" rel="stylesheet" type="text/css">
 
     <!-- Google Web Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cabin+Sketch:wght@400;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cabin+Sketch&family=Kiwi+Maru&family=M+PLUS+Rounded+1c&display=swap" rel="stylesheet">
     
     <script src="https://pixijs.download/release/pixi.min.js"></script>
 </head>
 
 <body>
     <div id="select-screen" class="screen">
-        <h1>楽曲選択（仮）</h1>
-
+        <div id="title">
+            <img id="title-image" src="assets/image/title.png" alt="めらんじぇビート"></img>
+        </div>
         <div id="song-list">
-            <button class="song-btn" data-chart="assets/charts/01.json" data-diff="easy">シャイニングスター(EASY)</button>
-            <button class="song-btn" data-chart="assets/charts/01.json" data-diff="normal">シャイニングスター(HARD)</button>
+            <div class="song-item" data-chart="assets/charts/01.json">
+                <div class="song-title">シャイニングスター</div>
+                <div class="composer">魔王魂</div>
+                <div class="difficulty-list">
+                    <button class="song-btn" data-diff="easy">EASY</button>
+                    <button class="song-btn" data-diff="hard">HARD</button>
+                </div>
+            </div>
         </div>
         
     </div>

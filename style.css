@@ -20,9 +20,72 @@ body {
     display: none !important;
 }
 
-#select-screen {
+#title {
+    width: 100%;
+    height: auto;
+}
+
+#title-image {
+    width: 100%;
+}
+
+.song-item {
+    margin: 1rem;
+    padding: 1rem;
+    background-color: #fffaf5;
+}
+
+.song-title {
+    font-size: 2.5rem;
+    font-family: "Kiwi Maru";
+}
+
+.composer {
+    font-size: 1.3rem;
+    font-family: "Kiwi Maru";
+}
+
+.song-btn {
+    width: 6rem;
+    height: 6rem;
+    font-family: "M PLUS Rounded 1c", sans-serif;
+    margin: 1rem .5rem;
+    padding: 1rem;
+    font-size: 1.4rem;
     background-color: #fff;
+    border: none;
+    border-radius: 40%;
+
+    transition: .2s;
+}
+
+.song-btn[data-diff="easy"] {
+    background-color: #57de68;
+}
+
+.song-btn[data-diff="easy"]:hover {
+    color: #27ae38;
+}
+
+.song-btn[data-diff="hard"] {
+    background-color: #ffae52;
+}
+
+.song-btn[data-diff="hard"]:hover {
+    color: #ffae52;
+}
+
+.song-btn:hover {
+    background-color: #eee;
+    transition: .2s;
+}
+
+#select-screen {
+    background-color: #eee;
     z-index: 10;
+
+    overflow-y: auto;
+    overflow-x: hidden;
 }
 
 #game-screen {

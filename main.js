@@ -21,16 +21,12 @@ window.onload = async () => {
 
     // --- 画像データ読み込み ---
     const imgStdNotes = await PIXI.Assets.load("assets/image/notes_std.png");
-    const imgStdPencils = await PIXI.Assets.load("assets/image/pencils_std.png");
     const imgParticles = await PIXI.Assets.load("assets/image/particles.png");
 
-    imgStdPencils.source.scaleMode = "nearest";
-    imgStdNotes.source.scaleMode = "nearest";
-
-    // --- ノーツと縮尺の基本設定
-    const NOTE_W = 80;
-    const NOTE_H = 25;
-    const LANE_W = 80;
+    // --- ノーツと縮尺の基本設定 ---
+    const NOTE_W = 60;
+    const NOTE_H = 60;
+    const LANE_W = 60;
 
     const BASE_WIDTH = 1000;
     let baseHeight = 0;
@@ -54,7 +50,7 @@ window.onload = async () => {
 
     // --- ノーツのテクスチャ ---
     const NOTE_TEXTURE_X = 100;
-    const NOTE_TEXTURE_Y = 25;
+    const NOTE_TEXTURE_Y = 100;
     const noteTextures = {
         type1: getNoteTexture(0, 0, 1),
         type2: getNoteTexture(0, 1, 1),
@@ -81,23 +77,6 @@ window.onload = async () => {
         });
     }
 
-    // --- 鉛筆のテクスチャ ---
-    const PENCIL_TEXTURE_X = 100;
-    const PENCIL_TEXTURE_Y = 100;
-    const pencilTextures = {
-        normal: [getPencilTexture(0, 0), getPencilTexture(1, 0), getPencilTexture(2, 0)],
-        mix: [getPencilTexture(0, 1), getPencilTexture(1, 1), getPencilTexture(2, 1)],
-        black: getPencilTexture(0, 2)
-    }
-
-    function getPencilTexture(col, row) {
-        const rect = new PIXI.Rectangle(col * PENCIL_TEXTURE_X, row * PENCIL_TEXTURE_Y, PENCIL_TEXTURE_X, PENCIL_TEXTURE_Y);
-        return new PIXI.Texture({
-            source: imgStdPencils.source,
-            frame: rect
-        });
-    }
-
     // --- 画面のオブジェクト ---
     let currentDiff;
     let laneCount = 3;
@@ -111,6 +90,29 @@ window.onload = async () => {
     let laneColors = [];
     let mixLaneColors = [];
     let currentLaneColors = [];
+
+    const LANE_COLOR_DURATION = 220;
+    const laneColorTimers = [0, 0, 0];
+
+    const EASY_PALETTES = {
+        RY: {
+            laneNoteTypes: [1, 2],
+            mixNoteType: 4,
+            mixColorIndex: 0
+        },
+        YB: {
+            laneNoteTypes: [3, 2],
+            mixNoteType: 5,
+            mixColorIndex: 1
+        },
+        RB: {
+            laneNoteTypes: [1, 3],
+            mixNoteType: 6,
+            mixColorIndex: 2
+        }
+    }
+
+    let currentEasyPalette;
 
     const judgeFrame = new PIXI.Graphics();
     gameContainer.addChild(judgeFrame);
@@ -174,22 +176,6 @@ window.onload = async () => {
         ]
     });
 
-    const pencils = [];
-    const pencilRecoverSpeed = 1.5;
-    const pencilContainer = new PIXI.Container();
-    gameContainer.addChild(pencilContainer);
-    for (let i = 0; i < 3; i++) {
-        const pencil = new PIXI.Sprite(pencilTextures.normal[i]);
-        pencil.anchor.set(0.5, 0);
-        pencil.width = LANE_W;
-
-        pencil.baseY = 0;
-        pencil.offsetY = 0;
-
-        pencilContainer.addChild(pencil);
-        pencils.push(pencil);
-    }
-
     const activeNotes = [];
     const notePool = [];
 
@@ -231,7 +217,7 @@ window.onload = async () => {
     const particleContainer = new PIXI.Container();
     gameContainer.addChild(particleContainer);
 
-    const activeParticles = [];
+    const activeEffects = [];
 
     // ========================================
     // 描画・座標計算関数
@@ -255,28 +241,32 @@ window.onload = async () => {
             noteColors[key] = (pixel[0] << 16) | (pixel[1] << 8) | pixel[2];
         }
 
-        const rect = new PIXI.Graphics().rect(0, 0, 5, 7).fill(0xffffff);
-        const triangle = new PIXI.Graphics().poly([0, 9, 4, 0, 8, 5]).fill(0xffffff);
-        const chipRect = app.renderer.generateTexture(rect);
-        const chipTri = app.renderer.generateTexture(triangle);
-        rect.destroy();
-        triangle.destroy();
+        const circle = new PIXI.Graphics().circle(0, 0, 5).fill(0xffffff);
+        const chipCircle = app.renderer.generateTexture(circle);
+        circle.destroy();
+        
 
         particleTextures = {
-            shaving: {
-                wood: [
-                    new PIXI.Texture({ source: imgParticles.source, frame: new PIXI.Rectangle(0, 0, 50, 50) }),
-                    new PIXI.Texture({ source: imgParticles.source, frame: new PIXI.Rectangle(50, 0, 50, 50) })
-                ],
-                core: [
-                    new PIXI.Texture({ source: imgParticles.source, frame: new PIXI.Rectangle(0, 50, 50, 50) }),
-                    new PIXI.Texture({ source: imgParticles.source, frame: new PIXI.Rectangle(50, 50, 50, 50) })
-                ]
-            },
-
+            illustrations: [
+                new PIXI.Texture({
+                    source: imgParticles.source,
+                    frame: new PIXI.Rectangle(0, 0, 50, 50)
+                }),
+                new PIXI.Texture({
+                    source: imgParticles.source,
+                    frame: new PIXI.Rectangle(50, 0, 50, 50)
+                }),
+                new PIXI.Texture({
+                    source: imgParticles.source,
+                    frame: new PIXI.Rectangle(0, 50, 50, 50)
+                }),
+                new PIXI.Texture({
+                    source: imgParticles.source,
+                    frame: new PIXI.Rectangle(50, 50, 50, 50)
+                })
+            ],
             chip: [
-                chipRect,
-                chipTri
+                chipCircle
             ]
         }
     }
@@ -345,11 +335,10 @@ window.onload = async () => {
 
         judgeFrame.clear();
         for (let i = 0; i < laneCount; i++) {
-            judgeFrame.rect(
-                startX + LANE_W * i,
-                judgeLine - NOTE_H / 2,
-                NOTE_W,
-                NOTE_H
+            judgeFrame.circle(
+                laneXList[i],
+                judgeLine,
+                NOTE_H / 2
             ).stroke({
                 color: frameColors[i],
                 width: 2
@@ -361,26 +350,6 @@ window.onload = async () => {
 
         diffText.x = BASE_WIDTH / 2;
         diffText.y = judgeLine - 25;
-
-        const pencilStartY = judgeLine + 30;
-        for (let i = 0; i < pencils.length; i++) {
-            if (i < laneCount) {
-                pencils[i].visible = true;
-                pencils[i].x = laneXList[i];
-                pencils[i].baseY = pencilStartY;
-                pencils[i].y = pencils[i].baseY + pencils[i].offsetY;
-
-                // レーンに応じた色の初期化
-                if (laneCount === 2) {
-                    pencils[i].defaultColorIndex = (i === 0) ? 2 : 1;
-                } else {
-                    pencils[i].defaultColorIndex = (i === 0) ? 2 : (i === 1) ? 1 : 0;
-                }
-                pencils[i].texture = pencilTextures.normal[pencils[i].defaultColorIndex];
-            } else {
-                pencils[i].visible = false;
-            }
-        }
 
         for (let note of activeNotes) {
             note.x = getNotePosition(note.type);
@@ -398,11 +367,11 @@ window.onload = async () => {
     // 各ノーツに応じたX座標を渡す
     function getNotePosition(type) {
         if (laneCount === 2) {
-            if (type === 2) {
-                return laneXList[1];
-            } else if (type === 3) {
+            if (type === currentEasyPalette.laneNoteTypes[0]) {
                 return laneXList[0];
-            } else if (type === 5) {
+            } else if (type === currentEasyPalette.laneNoteTypes[1]) {
+                return laneXList[1];
+            } else if (type === currentEasyPalette.mixNoteType) {
                 return (laneXList[0] + laneXList[1]) / 2;
             }
         } else {
@@ -419,13 +388,36 @@ window.onload = async () => {
         return laneXList[0];
     }
 
+    function getEffectPosition(note) {
+        if (laneCount === 2 && note.type === currentEasyPalette.mixNoteType) {
+            return [
+                laneXList[0],
+                laneXList[1]
+            ];
+        }
+
+        if (laneCount === 3) {
+            if (note.type === 4) {
+                return [laneXList[1], laneXList[2]];
+            } else if (note.type === 5) {
+                return [laneXList[0], laneXList[1]];
+            } else if (note.type === 6) {
+                return [laneXList[0], laneXList[2]];
+            }
+        }
+
+        return [note.x];
+    }
+
     initParticleTexture(app, imgParticles);
 
-    laneColors = [
+    const defaultLaneColors = [
         noteColors.type3,
         noteColors.type2,
         noteColors.type1
-    ];
+    ]
+
+    laneColors = [...defaultLaneColors];
 
     frameColors = [...laneColors];
 
@@ -435,7 +427,7 @@ window.onload = async () => {
         noteColors.type6
     ]
 
-    currentLaneColors = [...laneColors];
+    currentLaneColors = [...defaultLaneColors];
 
     SetupPosition();
     window.addEventListener("resize", () => {
@@ -510,6 +502,24 @@ window.onload = async () => {
         const response = await fetch(jsonPath);
         const chartData = await response.json();
         const selectedChart = chartData.charts[diffKey];
+
+        if (laneCount === 2) {
+            const paletteKey = selectedChart.palette;
+            currentEasyPalette = EASY_PALETTES[paletteKey];
+
+            laneColors = currentEasyPalette.laneNoteTypes.map(
+                type => noteColors[`type${type}`]
+            );
+        } else {
+            laneColors = [...defaultLaneColors];
+        }
+
+        frameColors = [...laneColors];
+        currentLaneColors = [...laneColors];
+
+        SetupPosition();
+        updateKeyMap();
+
         const audioRes = await fetch(chartData.audioPath);
         const arrayBuffer = await audioRes.arrayBuffer();
         audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
@@ -540,9 +550,12 @@ window.onload = async () => {
             chars.forEach((char, index) => {
                 let noteType = parseInt(char);
                 if (laneCount === 2) {
-                    if (noteType === 1) noteType = 3;
-                    else if (noteType === 2) noteType = 2;
-                    else if (noteType === 3) noteType = 5;
+                    const typeMap = {
+                        1: currentEasyPalette.laneNoteTypes[0],
+                        2: currentEasyPalette.laneNoteTypes[1],
+                        3: currentEasyPalette.mixNoteType
+                    };
+                    noteType = typeMap[noteType];
                 }
                 
                 if (noteType >= 1 && noteType <= 6) {
@@ -583,6 +596,7 @@ window.onload = async () => {
         } else {
             note.width = LANE_W * laneCount;
         }
+        note.height = NOTE_H;
 
         gameContainer.addChild(note);
         activeNotes.push(note);
@@ -608,54 +622,99 @@ window.onload = async () => {
         source.start(startTime);
         audioStartTime = startTime;
         isPlaying = true;
+    }
 
-        window.addEventListener("keydown", (e) => {
-            const stage = currentKeyMap[e.code];
-            if (e.repeat) return;
+    window.addEventListener("keydown", (e) => {
+        if (e.repeat || !isPlaying) return;
 
-            if (isPlaying) {
-                playSE(stage);
+        const input = getLaneInput(e.code);
+
+        playSE(input.stage);
+
+        handleLanePress(input, audioCtx.currentTime);
+    });
+
+    function handleLanePress(input, inputTime) {
+        if (!isPlaying) return;
+
+        pressedStages[input.stage] = true;
+
+        // すでに同時押し判定の待機中なら追加処理はしない
+        if (inputDelayTimer !== null) return;
+
+        inputTimestamp = inputTime;
+
+        inputDelayTimer = setTimeout(() => {
+            const noteType = getNoteType(pressedStages);
+
+            if (noteType === -1) {
+                // 3レーンすべて押された場合
+                updateLaneColors([1, 2, 3], -1, true);
+
+            } else if (noteType > 0) {
+                // ノーツ判定
+                judgeInput(noteType, inputTimestamp);
+
+                // レーンの色を更新
+                updateInputLaneColors(noteType);
             }
 
-            pressedStages[stage] = true;
+            // 入力状態をリセット
+            pressedStages = {};
+            inputDelayTimer = null;
 
-            if (!inputDelayTimer) {
-                inputTimestamp = audioCtx.currentTime;
+        }, INPUT_DELAY_MS);
+    }
 
-                inputDelayTimer = setTimeout(() => {
-                    const noteType = getNoteType(pressedStages);
+    function updateInputLaneColors(noteType) {
+        if (laneCount === 2) {
+            if (noteType === currentEasyPalette.laneNoteTypes[0]) {
+                updateLaneColors([1], -1, false);
 
-                    if (noteType === -1) {
-                        pencilAnimation([1, 2, 3], -1, true);
-                    } else if (noteType > 0) {
-                        judgeInput(noteType, inputTimestamp);
+            } else if (noteType === currentEasyPalette.laneNoteTypes[1]) {
+                updateLaneColors([2], -1, false);
 
-                        if (laneCount === 2) {
-                            if (noteType === 3) { pencilAnimation([1], -1, false); }
-                            else if (noteType === 2) { pencilAnimation([2], -1, false); }
-                            else if (noteType === 5) { pencilAnimation([1, 2], 1, false); }
-                        } else {
-                            if (noteType === 1) { pencilAnimation([3], -1, false); }
-                            else if (noteType === 2) { pencilAnimation([2], -1, false); }
-                            else if (noteType === 3) { pencilAnimation([1], -1, false); }
-                            else if (noteType === 4) { pencilAnimation([2, 3], 0, false); }
-                            else if (noteType === 5) { pencilAnimation([1, 2], 1, false); }
-                            else if (noteType === 6) { pencilAnimation([1, 3], 2, false); }
-                        }
-                    }
-
-                    pressedStages = {};
-                    inputDelayTimer = null;
-                }, INPUT_DELAY_MS);
+            } else if (noteType === currentEasyPalette.mixNoteType) {
+                updateLaneColors(
+                    [1, 2],
+                    currentEasyPalette.mixColorIndex,
+                    false
+                );
             }
-        });
+
+        } else {
+            if (noteType === 1) {
+                updateLaneColors([3], -1, false);
+
+            } else if (noteType === 2) {
+                updateLaneColors([2], -1, false);
+
+            } else if (noteType === 3) {
+                updateLaneColors([1], -1, false);
+
+            } else if (noteType === 4) {
+                updateLaneColors([2, 3], 0, false);
+
+            } else if (noteType === 5) {
+                updateLaneColors([1, 2], 1, false);
+
+            } else if (noteType === 6) {
+                updateLaneColors([1, 3], 2, false);
+            }
+        }
     }
 
     function getNoteType(stages) {
         if (laneCount === 2) {
-            if (stages[2] && stages[3]) return 5; // 緑
-            if (stages[3]) return 3; // 青
-            if (stages[2]) return 2; // 黄
+            if (stages[2] && stages[3]) {
+                return currentEasyPalette.mixNoteType;
+            }
+            if (stages[3]) {
+                return currentEasyPalette.laneNoteTypes[0];
+            }
+            if (stages[2]) {
+                return currentEasyPalette.laneNoteTypes[1];
+            }
             return 0;
         } else {
             if (stages[1] && stages[2] && stages[3]) return -1;
@@ -669,17 +728,35 @@ window.onload = async () => {
         }
     }
 
+    function getLaneInput(code) {
+        if (laneCount === 2) {
+            const map = {
+                KeyF: { laneIndex: 0, stage: 3 },
+                KeyJ: { laneIndex: 1, stage: 2 }
+            };
+            return map[code];
+        } else {
+            const map = {
+                KeyD: { laneIndex: 0, stage: 3 },
+                KeyF: { laneIndex: 1, stage: 2 },
+                KeyJ: { laneIndex: 1, stage: 2 },
+                KeyK: { laneIndex: 2, stage: 1 }
+            };
+            return map[code];
+        }
+    }
+
     function updateKeyMap() {
         if (laneCount === 2) {
             currentKeyMap = {
                 "KeyF": 3, "KeyJ": 2
             }
-            textKari.text = "左:Fキー\n右:Jキー";
+            textKari.text = "左:Fキー\n右:Jキー\nゲーム終了後はウィンドウを\n閉じてください";
         } else {
             currentKeyMap = {
                 "KeyD": 3, "KeyF": 2, "KeyJ": 2, "KeyK": 1
             }
-            textKari.text = "左:Dキー\n中央:F/Jキー\n右:Kキー";
+            textKari.text = "左:Dキー\n中央:F/Jキー\n右:Kキー\nゲーム終了後はウィンドウを\n閉じてください";
         }
     }
 
@@ -715,20 +792,35 @@ window.onload = async () => {
         const absDiffMs = Math.abs(diffMs);
         let judgement = "MISS";
         let color = "#ffffff";
+        let splatterCount = 0;
+
         if (absDiffMs <= JUDGE_WIDTH.PERFECT) {
             judgement = "PERFECT";
             color = grdPerfect;
             perfectCount++;
-            createParticles(note.x, judgeLine, note.type, 4);
+
+            splatterCount = 15; // エフェクトの飛沫の量
         } else if (absDiffMs <= JUDGE_WIDTH.GOOD) {
             judgement = "GOOD";
             color = grdGood;
             goodCount++;
-            createParticles(note.x, judgeLine, note.type, 2);
+
+            splatterCount = 5;
         } else if (absDiffMs <= JUDGE_WIDTH.MISS) {
             judgement = "MISS";
             color = grdMiss;
             missCount++;
+        }
+
+        if (splatterCount > 0) {
+            const noteColor = noteColors[`type${note.type}`];
+            const positions = getEffectPosition(note);
+
+            for (const x of positions) {
+                createRing(x, judgeLine, noteColor);
+                createIllustration(x, judgeLine, noteColor);
+                createSplatter(x, judgeLine, noteColor, splatterCount);
+            }
         }
 
         showJudgement(judgement, color, diffMs);
@@ -777,93 +869,87 @@ window.onload = async () => {
     // ========================================
     // アニメーション・パーティクル処理
     // ========================================
-    function pencilAnimation(stages, mixIndex, isBlack) {
+    function updateLaneColors(stages, mixIndex, isBlack) {
         for (let i = 0; i < stages.length; i++) {
-            const pencil = pencils[stages[i] - 1];
+            const laneIndex = stages[i] - 1;
             if (isBlack) {
-                pencil.texture = pencilTextures.black;
+                currentLaneColors[laneIndex] = 0x666666;
             } else if (mixIndex >= 0) {
-                pencil.texture = pencilTextures.mix[mixIndex];
+                currentLaneColors[laneIndex] = mixLaneColors[mixIndex];
             } else {
-                pencil.texture = pencilTextures.normal[pencil.defaultColorIndex];
+                currentLaneColors[laneIndex] = laneColors[stages[i] - 1];
             }
-
-            if (isBlack) {
-                currentLaneColors[stages[i] - 1] = 0x666666;
-            } else if (mixIndex >= 0) {
-                currentLaneColors[stages[i] - 1] = mixLaneColors[mixIndex];
-            } else {
-                currentLaneColors[stages[i] - 1] = laneColors[stages[i] - 1];
-            }
-
-            pencil.offsetY = -20;
+            laneColorTimers[laneIndex] = LANE_COLOR_DURATION;
         }
         drawLaneColors();
     }
 
-    function createParticles(x, y, noteType, count) {
-        const coreColor = noteColors[`type${noteType}`];
+    function createIllustration(x, y, color) {
+        const index = Math.floor(Math.random() * particleTextures.illustrations.length);
+        const effect = new PIXI.Sprite(particleTextures.illustrations[index]);
 
-        // 削りカス
+        effect.anchor.set(0.5);
+        effect.tint = color;
+
+        effect.x = x;
+        effect.y = y;
+
+        effect.type = "illustration";
+        effect.elapsed = 0;
+        effect.duration = 420;
+
+        effect.scale.set(0.65);
+        effect.alpha = 0;
+
+        particleContainer.addChild(effect);
+        activeEffects.push(effect);
+    }
+
+    function createSplatter(x, y, color, count) {
         for (let i = 0; i < count; i++) {
-            const shape = Math.floor(Math.random() * 2);
-            const particle = new PIXI.Container();
+            const effect = new PIXI.Sprite(particleTextures.chip[0]);
 
-            const woodSprite = new PIXI.Sprite(particleTextures.shaving.wood[shape]);
-            woodSprite.anchor.set(0.5);
+            effect.anchor.set(0.5);
+            effect.scale.set(0.4 + Math.random() * 0.2, 0.4 + Math.random() * 0.2);
+            effect.tint = color;
 
-            const coreSprite = new PIXI.Sprite(particleTextures.shaving.core[shape]);
-            coreSprite.anchor.set(0.5);
-            coreSprite.tint = coreColor;
+            effect.x = x;
+            effect.y = y;
 
-            particle.addChild(woodSprite);
-            particle.addChild(coreSprite);
-
-            particle.x = x;
-            particle.y = y;
-
-            particle.rotation = Math.random() * Math.PI * 2;
+            effect.rotation = Math.random() * Math.PI * 2;
 
             const angle = Math.random() * Math.PI * 2;
-            const speed = 2;
+            const speed = 3.5 * Math.random() * 1.3;
 
-            particle.vx = Math.cos(angle) * speed;
-            particle.vy = Math.sin(angle) * speed;
-            particle.rotSpeed = (Math.random() - 0.5) * 0.1;
-            particle.alpha = 1.0;
-            particle.life = 0.8;
-            particle.decay = 0.02 + Math.random() * 0.015;
+            effect.vx = Math.cos(angle) * speed;
+            effect.vy = Math.sin(angle) * speed;
+            effect.rotSpeed = (Math.random() - 0.5) * 0.1;
 
-            particleContainer.addChild(particle);
-            activeParticles.push(particle);
+            effect.type = "splatter";
+            effect.alpha = 1.0;
+            effect.life = 0.8;
+            effect.decay = 0.02 + Math.random() * 0.015;
+
+            particleContainer.addChild(effect);
+            activeEffects.push(effect);
         }
+    }
 
-        // 小さい破片
-        for (let i = 0; i < count * 2; i++) {
-            const chipTexture = particleTextures.chip[Math.floor(Math.random() * 2)];
-            const particle = new PIXI.Sprite(chipTexture);
-            particle.anchor.set(0.5);
-            particle.tint = coreColor;
+    function createRing(x, y, color) {
+        const effect = new PIXI.Graphics().circle(0, 0, 20).stroke({color: color, width: 2});
 
-            particle.x = x;
-            particle.y = y;
+        effect.x = x;
+        effect.y = y;
 
-            particle.rotation = Math.random() * Math.PI * 2;
+        effect.type = "ring";
+        effect.elapsed = 0;
+        effect.duration = 500;
 
-            const angle = Math.random() * Math.PI * 2;
-            const speed = 2;
+        effect.scale.set(0.05);
+        effect.alpha = 1.0;
 
-            particle.vx = Math.cos(angle) * speed;
-            particle.vy = Math.sin(angle) * speed;
-            particle.rotSpeed = (Math.random() - 0.5) * 0.1;
-            particle.alpha = 1.0;
-            particle.life = 0.8;
-            particle.decay = 0.02 + Math.random() * 0.015;
-
-            particleContainer.addChild(particle);
-            activeParticles.push(particle);
-        }
-
+        particleContainer.addChild(effect);
+        activeEffects.push(effect);
     }
 
     // ========================================
@@ -879,7 +965,7 @@ window.onload = async () => {
     songButtons.forEach(button => {
         button.addEventListener("click", async (e) => {
             showGameScreen();
-            const chartPath = e.currentTarget.dataset.chart;
+            const chartPath = e.currentTarget.closest(".song-item").dataset.chart;
             const diffKey = e.currentTarget.dataset.diff;
             await loadStage(chartPath, diffKey);
             startGame();
@@ -889,7 +975,7 @@ window.onload = async () => {
     // ========================================
     // メインループ
     // ========================================
-    app.ticker.add(() => {
+    app.ticker.add((ticker) => {
         if (!isPlaying) return;
 
         const currentTime = audioCtx.currentTime - audioStartTime;
@@ -933,44 +1019,101 @@ window.onload = async () => {
 
         let laneNeedRedraw = false;
 
-        for (let i = 0; i < pencils.length; i++) {
-            const pencil = pencils[i];
-            if (pencil.offsetY < 0) {
-                pencil.offsetY += pencilRecoverSpeed;
-                if (pencil.offsetY > 0) {
-                    pencil.offsetY = 0;
-                    pencil.texture = pencilTextures.normal[pencil.defaultColorIndex];
-                    if (currentLaneColors[i] !== laneColors[i]) {
-                        currentLaneColors[i] = laneColors[i];
-                        laneNeedRedraw = true;
-                    }
+        for (let i = 0; i < laneCount; i++) {
+            if (laneColorTimers[i] > 0) {
+                laneColorTimers[i] -= ticker.deltaMS;
+                if (laneColorTimers[i] <= 0) {
+                    laneColorTimers[i] = 0;
+                    currentLaneColors[i] = laneColors[i];
+                    laneNeedRedraw = true;
                 }
             }
-            pencil.y = pencil.baseY + pencil.offsetY;
-            
         }
 
         if (laneNeedRedraw) {
             drawLaneColors();
         }
 
-        for (let i = activeParticles.length - 1; i >= 0; i--) {
-            const p = activeParticles[i];
+        for (let i = activeEffects.length - 1; i >= 0; i--) {
+            const p = activeEffects[i];
 
-            p.x += p.vx;
-            p.y += p.vy;
-            p.rotation += p.rotSpeed;
-            p.life -= p.decay;
-            if (p.life > 0.3) {
-                p.alpha = 1;
-            } else {
-                p.alpha = Math.max(0, p.life / 0.3);
+            if (p.type === "illustration") {
+                p.elapsed += ticker.deltaMS;
+
+                // 出現-拡大
+                if (p.elapsed <= 80) {
+                    const t = p.elapsed / 80;
+                    const scale = 0.5 + (1.3 - 0.5) * t;
+                    p.scale.set(scale);
+                    p.alpha = Math.min(p.elapsed / 40, 1);
+                }
+                // 拡大-通常
+                else if (p.elapsed <= 150) {
+                    const t = (p.elapsed - 80) / 70;
+                    const scale = 1.3 + (1.2 - 1.3) * t;
+                    p.scale.set(scale);
+                    p.alpha = 1;
+                }
+                // 通常-消失
+                else {
+                    const t = Math.min((p.elapsed - 150) / 270, 1);
+                    const scale = 1.2 + (0.9 - 1.2) * t;
+
+                    p.scale.set(scale);
+                    p.alpha = 1 - t;
+                }
+
+                if (p.elapsed >= p.duration) {
+                    particleContainer.removeChild(p);
+                    p.destroy();
+                    activeEffects.splice(i, 1);
+                }
+                continue;
             }
 
-            if (p.life <= 0) {
-                particleContainer.removeChild(p);
-                p.destroy({ children: true });
-                activeParticles.splice(i, 1);
+            if (p.type === "ring") {
+                p.elapsed += ticker.deltaMS;
+
+                const t = Math.min(p.elapsed / p.duration, 1);
+                const scale = 0.05 + (2.25 - 0.05) * t;
+
+                p.scale.set(scale);
+                p.alpha = 1.0 * (1 - t);
+
+                if (p.elapsed >= p.duration) {
+                    particleContainer.removeChild(p);
+                    p.destroy();
+                    activeEffects.splice(i, 1);
+                }
+                continue;
+            }
+
+            if (p.type === "splatter") {
+                p.x += p.vx * ticker.deltaTime;
+                p.y += p.vy * ticker.deltaTime;
+                p.rotation += p.rotSpeed * ticker.deltaTime;
+
+                const friction = Math.max(
+                    0,
+                    1 - 0.02 * ticker.deltaTime
+                );
+
+                p.vx *= friction;
+                p.vy *= friction;
+
+                p.life -= p.decay * ticker.deltaTime;
+
+                if (p.life > 0.1) {
+                    p.alpha = 1;
+                } else {
+                    p.alpha = Math.max(0, p.life / 0.1);
+                }
+
+                if (p.life <= 0) {
+                    particleContainer.removeChild(p);
+                    p.destroy();
+                    activeEffects.splice(i, 1);
+                }
             }
         }
     });
